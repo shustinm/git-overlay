@@ -1,0 +1,154 @@
+.TH GIT\-OVERLAY 1 "2025" "git\-overlay 0.1.0" "Git Manual"
+.SH NAME
+git\-overlay \- personal overlay manager for git worktrees
+.SH SYNOPSIS
+.B git overlay
+.I <command>
+.RI [ options ]
+.SH DESCRIPTION
+.B git\-overlay
+manages a secondary git repo inside
+.B .git/overlay/
+that symlinks personal untracked files (configs, ignore files, Cursor skills)
+across all worktrees.
+.PP
+Personal files live in the overlay repo and are mirrored into every worktree
+via relative symlinks. The overlay itself can be backed by a private remote,
+keeping your personal configuration versioned without polluting the shared repo.
+.SH COMMANDS
+.TP
+.B init \fR[\fB\-\-remote\fR \fIURL\fR]
+Bootstrap the overlay repo inside
+.BR .git/overlay/ ,
+install hooks, and sync existing worktrees.
+If
+.B \-\-remote
+is given, configure
+.I URL
+as the overlay's
+.B origin
+remote.
+.TP
+.B sync \fR[\fB\-\-safe\fR|\fB\-\-prompt\fR|\fB\-\-force\fR]
+Create or update symlinks in all worktrees and update
+.BR .git/info/exclude .
+See
+.B CONFLICT MODES
+below for the meaning of each flag.
+.TP
+.B add \fI<file>
+Move a file from the current worktree into the overlay, commit it, and replace
+the original with a symlink in all worktrees.
+.TP
+.B add\-module \fI<url>\fR \fB\-\-map\fR \fIsrc:dst\fR [\fB\-\-map\fR \fI...\fR]
+Add a git submodule under
+.B overlay/submodules/
+with one or more symlink mappings.
+Each
+.B \-\-map
+takes the form
+.IR src : dst
+where
+.I src
+is a path inside the submodule and
+.I dst
+is the desired path in the overlay tree.
+.TP
+.B map\-module \fI<name>\fR \fB\-\-map\fR \fIsrc:dst\fR [\fB\-\-map\fR \fI...\fR]
+Add symlink mappings for an existing submodule under
+.BR overlay/submodules/ .
+Use when the submodule is already present and you need additional
+.BR \-\-map
+paths (for example a new
+.B .cursor/commands
+tree). Pass
+.B \-\-force
+to replace a shim that already exists at
+.IR dst .
+.TP
+.B status
+Show overlay path, worktree count, overlay entries, submodule state,
+and per\-worktree symlink health (ok / stale / missing).
+.SH CONFLICT MODES
+When
+.B sync
+encounters an existing file at a symlink target:
+.TP
+.B \-\-safe
+(default) Fail loudly, don\[aq]t touch anything.
+.TP
+.B \-\-prompt
+Ask interactively what to do.
+.TP
+.B \-\-force
+Back up the existing file to
+.I .bak
+and replace with a symlink.
+.SH HOOKS
+.B git overlay init
+installs two hooks:
+.TP
+.B post\-checkout \fR(primary repo)
+Runs
+.B git overlay sync \-\-safe
+when a new worktree is created (not on branch checkout within an existing worktree).
+.TP
+.B post\-commit \fR(overlay repo)
+Runs
+.B git overlay sync \-\-safe
+after each commit to the overlay, keeping all worktrees up to date.
+.PP
+If a
+.B post\-checkout
+hook already exists in the primary repo, you are prompted to
+either append the sync command or receive a snippet to add manually.
+.SH DIRECTORY LAYOUT
+.nf
+.RS
+\&.git/overlay/                    \[em] secondary git repo
+\[u2502]\[u2500]\[u2500] .rgignore                    \[em] owned files mirror worktree layout
+\[u2502]\[u2500]\[u2500] .cursor/skills/my\-skills     \[em] shim symlink into submodule
+\[u2502]\[u2500]\[u2500] submodules/my\-skills/        \[em] git submodule
+\[u2514]\[u2500]\[u2500] .git/hooks/post\-commit       \[em] auto\-syncs on commit
+
+worktree\-1/.rgignore \[->] ../.git/overlay/.rgignore
+worktree\-2/.rgignore \[->] ../../repo/.git/overlay/.rgignore
+.RE
+.fi
+.SH EXAMPLES
+Initialize the overlay with a private remote:
+.PP
+.RS
+.nf
+git overlay init \-\-remote git@github.com:you/monorepo\-overlay.git
+.fi
+.RE
+.PP
+Add a personal ignore file:
+.PP
+.RS
+.nf
+git overlay add .rgignore
+.fi
+.RE
+.PP
+Add a skills submodule:
+.PP
+.RS
+.nf
+git overlay add\-module https://github.com/you/cursor\-skills \e
+  \-\-map .cursor/skills:.cursor/skills/cursor\-skills
+.fi
+.RE
+.PP
+Check status:
+.PP
+.RS
+.nf
+git overlay status
+.fi
+.RE
+.SH SEE ALSO
+.BR git\-worktree (1),
+.BR git\-submodule (1),
+.BR symlink (7)
