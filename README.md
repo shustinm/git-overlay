@@ -133,15 +133,14 @@ To publish `git-overlay` to PyPI so anyone can `uv tool install git-overlay` (or
 ```toml
 [project]
 # ... existing fields ...
-license = "MIT"
+license = "WTFPL"
 authors = [{name = "Your Name", email = "you@example.com"}]
 readme = "README.md"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
-    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Version Control :: Git",
 ]
 
@@ -190,5 +189,5 @@ uv tool install git-overlay --index-url https://git.example.com/api/packages/mic
 
 ## Requirements
 
-- Python 3.14+
+- Python 3.12+
 - git
