@@ -358,3 +358,27 @@ class TestDiscoverStaleOverlaySymlinks:
 
         stale = discover_stale_overlay_symlink_paths([wt], overlay, set())
         assert stale == {".ripgreprc"}
+
+    def test_shim_chain_not_reported_stale(self, tmp_path: Path) -> None:
+        """A worktree link whose overlay entry is itself a shim symlink into
+        submodules/ must not be flagged stale.
+
+        Regression: resolving the whole chain reported the submodule source
+        path as the overlay entry, so every sync removed and recreated every
+        shim symlink in every worktree.
+        """
+        overlay = tmp_path / "overlay"
+        (overlay / "submodules" / "skills-pack").mkdir(parents=True)
+        shim = overlay / ".cursor" / "skills"
+        shim.mkdir(parents=True)
+        (shim / "private").symlink_to("../../submodules/skills-pack")
+
+        wt = tmp_path / "wt"
+        wt.mkdir()
+        link = wt / ".cursor" / "skills" / "private"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(os.path.relpath(shim / "private", link.parent))
+
+        active = {".cursor/skills/private"}
+        stale = discover_stale_overlay_symlink_paths([wt], overlay, active)
+        assert stale == set()

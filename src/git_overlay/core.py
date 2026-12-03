@@ -156,8 +156,12 @@ def _overlay_entry_for_symlink(path: Path, overlay: Path) -> str | None:
         return None
     link = Path(os.readlink(path))
     dest = link if link.is_absolute() else (path.parent / link)
+    # Resolve only up to the final component. The final component may itself
+    # be a shim symlink into submodules/; resolving it would report the shim's
+    # source as the overlay entry and make every sync treat the shim as stale.
+    dest = dest.parent.resolve() / dest.name
     try:
-        return str(dest.resolve(strict=False).relative_to(overlay.resolve()))
+        return str(dest.relative_to(overlay))
     except ValueError:
         return None
 

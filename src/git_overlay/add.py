@@ -1,6 +1,7 @@
 """Implementation of `git overlay add`, `add-module`, and `map-module`."""
 
 from pathlib import Path
+import os
 import shutil
 import subprocess
 
@@ -19,7 +20,10 @@ from git_overlay.modules import (
 @click.argument("file", type=click.Path(exists=True))
 def add_command(file: str) -> None:
     """Move a file from the worktree into the overlay and replace with a symlink."""
-    file_path = Path(file).resolve()
+    path = Path(file)
+    # Resolve only the parent directories: the final component may be a
+    # symlink, which must be moved intact rather than followed.
+    file_path = path.parent.resolve() / path.name
     toplevel = get_toplevel()
     overlay = find_overlay_repo()
 
@@ -31,12 +35,14 @@ def add_command(file: str) -> None:
         )
 
     dest = overlay / rel
-    if dest.exists():
+    if dest.exists() or dest.is_symlink():
         raise click.ClickException(f"{rel} already exists in the overlay")
 
     # Move file into overlay
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if file_path.is_dir():
+    if file_path.is_symlink():
+        _move_symlink(file_path, dest, rel)
+    elif file_path.is_dir():
         shutil.copytree(file_path, dest)
         shutil.rmtree(file_path)
     else:
@@ -56,6 +62,31 @@ def add_command(file: str) -> None:
 
     # Sync will create symlinks in all worktrees
     sync(conflict_mode="force")
+
+
+def _move_symlink(link: Path, dest: Path, rel: Path) -> None:
+    """Move a symlink into the overlay, keeping it a symlink (never following it).
+
+    A relative target is interpreted relative to the link's directory. After
+    the move it resolves relative to the overlay, where managed worktree
+    paths are usually mirrored (e.g. a link to .cursor finds the overlay's
+    own .cursor). If the relative target does not resolve from the overlay,
+    pin the link to the absolute target it had in the worktree so it does
+    not dangle.
+    """
+    link_target = os.readlink(link)
+    if not os.path.isabs(link_target):
+        from_overlay = dest.parent / link_target
+        if not from_overlay.exists():
+            absolute = (link.parent / link_target).resolve()
+            click.echo(
+                f"Note: target of {rel} does not exist in the overlay; "
+                f"pinning to absolute path {absolute}",
+                err=True,
+            )
+            link_target = str(absolute)
+    dest.symlink_to(link_target)
+    link.unlink()
 
 
 @click.command("add-module")
