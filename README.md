@@ -14,13 +14,8 @@ You work in a large monorepo and want personal files (`.rgignore`, `pyrightconfi
 ## Install
 
 ```bash
-uv tool install git-overlay
-```
-
-Or from source:
-
-```bash
-uv tool install /path/to/git-overlay
+git clone https://github.com/shustinm/git-overlay
+uv tool install ./git-overlay
 ```
 
 This puts `git-overlay` on your PATH, which git discovers as `git overlay`.
@@ -123,69 +118,6 @@ When sync encounters an existing file at a symlink target:
 2. **Overlay repo `post-commit`** — runs `git overlay sync` when you commit changes to the overlay
 
 If a `post-checkout` hook already exists, you're prompted to either append or get a snippet to add manually.
-
-## Publishing to PyPI
-
-To publish `git-overlay` to PyPI so anyone can `uv tool install git-overlay` (or `pip install git-overlay`):
-
-### 1. Add metadata to `pyproject.toml`
-
-```toml
-[project]
-# ... existing fields ...
-license = "WTFPL"
-authors = [{name = "Your Name", email = "you@example.com"}]
-readme = "README.md"
-classifiers = [
-    "Development Status :: 4 - Beta",
-    "Environment :: Console",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3.12",
-    "Topic :: Software Development :: Version Control :: Git",
-]
-
-[project.urls]
-Repository = "https://github.com/you/git-overlay"
-```
-
-### 2. Create a PyPI account and API token
-
-- Register at https://pypi.org/account/register/
-- Create an API token at https://pypi.org/manage/account/token/ (scope it to the `git-overlay` project after first upload)
-
-### 3. Build and publish
-
-```bash
-# Build the distribution
-uv build
-
-# Publish (first time — will prompt for token)
-uv publish
-
-# Or with token explicitly:
-uv publish --token pypi-AgEIcH...
-```
-
-### 4. Subsequent releases
-
-```bash
-# Bump version in pyproject.toml, then:
-uv build && uv publish
-```
-
-### Alternative: publish from a private registry
-
-If you want to keep this on a private PyPI (e.g., your company's Artifactory or GitLab):
-
-```bash
-uv publish --publish-url https://git.example.com/api/packages/michael.shustin/pypi
-```
-
-Then install with:
-
-```bash
-uv tool install git-overlay --index-url https://git.example.com/api/packages/michael.shustin/pypi/simple
-```
 
 ## Requirements
 
